@@ -1,0 +1,18 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[functions]
+  directory = "netlify/functions"
+
+[[redirects]]
+  from = "/admin/export-leads"
+  to = "/.netlify/functions/export-leads"
+  status = 200
+  force = true
+
+[[headers]]
+  for = "/admin/*"
+  [headers.values]
+    Basic-Auth = "admin:CHANGE_ME_STRONG_PASSWORD"
+

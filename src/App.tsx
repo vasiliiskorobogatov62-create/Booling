@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
+import AdminLeadsPage from './pages/AdminLeadsPage'
 import BookingConfirmPage from './pages/BookingConfirmPage'
 import BookingPage from './pages/BookingPage'
 import FaqPage from './pages/FaqPage'
@@ -17,6 +18,7 @@ export default function App() {
         <Route path="/booking" element={<BookingPage />} />
         <Route path="/booking-confirm" element={<BookingConfirmPage />} />
         <Route path="/testimonials" element={<TestimonialsPage />} />
+        <Route path="/admin/leads" element={<AdminLeadsPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

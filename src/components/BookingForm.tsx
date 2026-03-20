@@ -1,16 +1,73 @@
+import type { FormEvent } from 'react'
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+
+const DUPLICATE_WINDOW_MS = 5 * 60 * 1000
+const SUBMIT_ENDPOINT = '/.netlify/functions/submit-lead'
+
 export default function BookingForm() {
+  const navigate = useNavigate()
+  const [sending, setSending] = useState(false)
+  const [errorText, setErrorText] = useState<string | null>(null)
+
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    if (sending) return
+
+    setSending(true)
+    setErrorText(null)
+
+    const form = e.currentTarget
+    const formData = new FormData(form)
+    const date = String(formData.get('date') ?? '')
+    const time = String(formData.get('time') ?? '')
+    const phone = String(formData.get('phone') ?? '')
+    const players = Number(formData.get('players') ?? 0)
+    const message = String(formData.get('message') ?? '')
+    const birthday = Boolean(formData.get('birthday'))
+    const consent = Boolean(formData.get('consent'))
+
+    // Simple anti-duplicate: block identical date+time+phone requests for 5 minutes.
+    const duplicateKey = `lead:${date}:${time}:${phone.replace(/\D/g, '')}`
+    const prevTsRaw = localStorage.getItem(duplicateKey)
+    const prevTs = prevTsRaw ? Number(prevTsRaw) : 0
+    if (Number.isFinite(prevTs) && prevTs > 0 && Date.now() - prevTs < DUPLICATE_WINDOW_MS) {
+      setErrorText('Похоже, такая заявка уже отправлялась недавно. Подождите 5 минут и попробуйте снова.')
+      setSending(false)
+      return
+    }
+
+    try {
+      const response = await fetch(SUBMIT_ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          date,
+          time,
+          players,
+          phone,
+          birthday,
+          message,
+          consent,
+          source_url: window.location.href,
+          _gotcha: String(formData.get('_gotcha') ?? ''),
+        }),
+      })
+
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+
+      localStorage.setItem(duplicateKey, String(Date.now()))
+      form.reset()
+      navigate('/booking-confirm')
+    } catch {
+      setErrorText('Не удалось отправить заявку. Попробуйте еще раз через минуту.')
+    } finally {
+      setSending(false)
+    }
+  }
+
   return (
-    <form
-      name="bowling-booking"
-      method="POST"
-      action="https://formspree.io/f/xvzwyzqg"
-      className="space-y-5"
-    >
-      <input
-        type="hidden"
-        name="_next"
-        value="https://vasiliiskorobogatov62-create.github.io/Booling/#/booking-confirm"
-      />
+    <form name="bowling-booking" method="POST" className="space-y-5" onSubmit={handleSubmit}>
       <input type="text" name="_gotcha" style={{ display: 'none' }} />
 
       <div className="grid gap-4 sm:grid-cols-2">
@@ -97,14 +154,20 @@ export default function BookingForm() {
 
       <button
         type="submit"
+        disabled={sending}
         className="w-full rounded-xl bg-indigo-500 px-5 py-3 text-sm font-semibold text-black shadow-[0_0_0_1px_rgba(99,102,241,0.35)] transition hover:bg-indigo-400"
       >
-        Занять дорожку на вечер
+        {sending ? 'Отправляем...' : 'Занять дорожку на вечер'}
       </button>
 
       <p className="text-xs text-white/55">
         Мы подтвердим бронь по телефону/мессенджеру и подскажем детали перед приходом.
       </p>
+      {errorText ? (
+        <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-100">
+          {errorText}
+        </div>
+      ) : null}
     </form>
   )
 }
